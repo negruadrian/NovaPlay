@@ -1,0 +1,90 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NovaPlay Mirror</title>
+<style>
+body{background:#090d17;color:white;font-family:Arial;text-align:center;padding:20px}
+h1{color:#68aaff}
+video{width:100%;max-height:65vh;background:black;border-radius:15px}
+button{background:#2563eb;color:white;border:0;padding:15px;margin:6px;border-radius:10px;font-size:16px}
+textarea{width:95%;height:110px;background:#182235;color:white;border:1px solid #456;border-radius:8px}
+</style>
+</head>
+<body>
+<h1>NovaPlay Mirror</h1>
+<p>Experimental WebRTC • Parked use only</p>
+<video id="video" autoplay playsinline muted controls></video>
+<p id="status">Ready</p>
+<button onclick="start()">Phone: Start camera</button>
+<button onclick="receive()">Tesla: Connect</button>
+<button onclick="finish()">Phone: Finish connection</button>
+<p>Received connection code</p>
+<textarea id="incoming"></textarea>
+<p>Your connection code</p>
+<textarea id="outgoing" readonly></textarea>
+<button onclick="copyCode()">Copy code</button>
+<script>
+const video=document.getElementById('video');
+const incoming=document.getElementById('incoming');
+const outgoing=document.getElementById('outgoing');
+const statusText=document.getElementById('status');
+
+let pc;
+function setup(){
+pc=new RTCPeerConnection({
+iceServers:[{urls:'stun:stun.l.google.com:19302'}]
+});
+pc.ontrack=e=>{
+video.srcObject=e.streams[0];
+video.play().catch(()=>{});
+};
+pc.onconnectionstatechange=()=>{
+statusText.textContent=pc.connectionState;
+};
+pc.onicecandidate=e=>{
+if(!e.candidate && pc.localDescription){
+outgoing.value=JSON.stringify(pc.localDescription);
+}
+};
+}
+
+async function start(){
+try{
+setup();
+const stream=await navigator.mediaDevices.getUserMedia({
+video:true,audio:false
+});
+video.srcObject=stream;
+stream.getTracks().forEach(t=>pc.addTrack(t,stream));
+await pc.setLocalDescription(await pc.createOffer());
+statusText.textContent='Wait for connection code';
+}catch(e){statusText.textContent=e.message;}
+}
+
+async function receive(){
+try{
+setup();
+await pc.setRemoteDescription(JSON.parse(incoming.value));
+await pc.setLocalDescription(await pc.createAnswer());
+statusText.textContent='Return your code to phone';
+}catch(e){statusText.textContent=e.message;}
+}
+
+async function finish(){
+try{
+await pc.setRemoteDescription(JSON.parse(incoming.value));
+}catch(e){statusText.textContent=e.message;}
+}
+
+async function copyCode(){
+try{
+await navigator.clipboard.writeText(outgoing.value);
+statusText.textContent='Code copied';
+}catch(e){outgoing.select();}
+}
+</script>
+</body>
+</html>
