@@ -1,0 +1,155 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NovaPlay</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1120;color:white;font-family:Arial,sans-serif;padding:24px}
+header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+h1{font-size:38px;margin:12px 0}
+h1 span{color:#50efdb}
+nav{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}
+button,a{cursor:pointer}
+button{border:0;border-radius:12px;padding:14px;background:#263650;color:white;font-size:16px}
+button.active,.primary{background:#50efdb;color:#102030;font-weight:bold}
+.hero{background:linear-gradient(120deg,#703ac5,#167ca3);padding:30px;border-radius:22px;margin:20px 0}
+.hero h2{font-size:36px;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:15px}
+.tile{padding:20px;border-radius:18px;min-height:150px}
+.tile h2{font-size:24px}
+.tile a{color:white;text-decoration:none;background:#0005;padding:12px;border-radius:10px;display:inline-block}
+.star{float:right;padding:6px 10px}
+.panel{background:#182338;padding:20px;border-radius:16px;margin:15px 0}
+input{width:100%;padding:15px;margin:8px 0;background:#24344d;color:white;border:1px solid #52647e;border-radius:10px;font-size:16px}
+video{width:100%;max-height:65vh;background:black;border-radius:15px}
+small{color:#a9b8ce}
+footer{margin-top:30px;color:#a9b8ce;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+<h1>Nova<span>Play</span></h1>
+<small>YOUR WORLD. YOUR PLAY.</small>
+</header>
+<nav id="nav"></nav>
+<main id="content"></main>
+<footer>NovaPlay · Test version · Video playback while parked only.</footer>
+<script>
+const services=[
+["Netflix","https://www.netflix.com/","#a50924"],
+["YouTube","https://www.youtube.com/","#d21b28"],
+["Disney+","https://www.disneyplus.com/","#15469b"],
+["Prime Video","https://www.primevideo.com/","#087fa7"],
+["Paramount+","https://www.paramountplus.com/","#205be0"],
+["Apple TV+","https://tv.apple.com/","#38404e"],
+["HBO Max","https://www.hbomax.com/","#5835b5"],
+["Radio","https://www.radio.net/","#098978"]
+];
+function load(key){
+try{return JSON.parse(localStorage.getItem(key))||[]}
+catch{return []}
+}
+let favorites=load("novaFavorites");
+let channels=load("novaChannels");
+let page="Home";
+const content=document.getElementById("content");
+function save(){
+try{
+localStorage.setItem("novaFavorites",JSON.stringify(favorites));
+localStorage.setItem("novaChannels",JSON.stringify(channels));
+}catch{}
+}
+function show(p){
+page=p;
+render();
+}
+function toggle(i){
+favorites=favorites.includes(i)?favorites.filter(x=>x!==i):[...favorites,i];
+save();
+render();
+}
+function tile(s,i){
+return `<div class="tile" style="background:${s[2]}">
+<button class="star" onclick="toggle(${i})">${favorites.includes(i)?"★":"☆"}</button>
+<h2>${s[0]}</h2>
+<a href="${s[1]}" target="_blank" rel="noopener noreferrer">Open ↗</a>
+</div>`;
+}
+function render(){
+document.getElementById("nav").innerHTML=["Home","Nova Player","Accounts","Favorites","Plans"].map(p=>`<button class="${page===p?"active":""}" onclick="show('${p}')">${p}</button>`).join("");
+if(page==="Home"){
+content.innerHTML=`<div class="hero">
+<small>YOUR ENTERTAINMENT HUB</small>
+<h2>Connect. Relax. Play.</h2>
+<p>Movies, music and live TV in one place.</p>
+<button class="primary" onclick="show('Nova Player')">▶ Nova Player</button>
+</div><h2>Streaming services</h2><div class="grid">${services.map(tile).join("")}</div>`;
+}
+if(page==="Accounts"){
+content.innerHTML=`<h2>Your streaming accounts</h2>
+<p>Sign in directly on the official provider websites.</p>
+<div class="grid">${services.map(tile).join("")}</div>`;
+}
+if(page==="Favorites"){
+content.innerHTML=`<h2>Your favorites</h2><div class="grid">${services.map((s,i)=>favorites.includes(i)?tile(s,i):"").join("")}</div>`;
+}
+if(page==="Nova Player"){
+content.innerHTML=`<h2>Nova Player</h2>
+<video id="player" controls playsinline></video>
+<div class="panel">
+<h3>Add authorized video stream</h3>
+<input id="channelName" placeholder="Channel name">
+<input id="channelUrl" placeholder="HTTPS video or stream URL">
+<button class="primary" onclick="addChannel()">Add channel</button>
+<p id="message"></p>
+</div><h3>My channels</h3><div id="channels"></div>
+<small>Playback depends on browser and stream compatibility.</small>`;
+const list=document.getElementById("channels");
+channels.forEach((c,i)=>{
+const row=document.createElement("div");
+row.className="panel";
+const name=document.createElement("h3");
+name.textContent=c.name;
+const play=document.createElement("button");
+play.textContent="▶ Play";
+play.onclick=()=>playChannel(i);
+const remove=document.createElement("button");
+remove.textContent="Delete";
+remove.onclick=()=>{channels.splice(i,1);save();render()};
+row.append(name,play,remove);
+list.append(row);
+});
+}
+if(page==="Plans"){
+content.innerHTML=`<h2>Membership</h2>
+<div class="grid">
+<div class="panel"><h3>Standard</h3><h2>£4.99/month</h2><p>Proposed plan</p></div>
+<div class="panel"><h3>Premium</h3><h2>£9.99/month</h2><p>Proposed plan</p></div>
+</div><p>Payments are not active. External streaming subscriptions are not included.</p>`;
+}
+}
+function addChannel(){
+const name=document.getElementById("channelName").value.trim();
+const url=document.getElementById("channelUrl").value.trim();
+try{
+if(!name||new URL(url).protocol!=="https:")throw Error();
+channels.push({name,url});
+save();
+render();
+}catch{
+document.getElementById("message").textContent="Enter a name and a valid HTTPS URL.";
+}
+}
+function playChannel(i){
+const v=document.getElementById("player");
+v.src=channels[i].url;
+v.onerror=()=>document.getElementById("message").textContent="This stream is not supported by your browser.";
+v.play().catch(()=>{});
+}
+render();
+</script>
+</body>
+</html>
